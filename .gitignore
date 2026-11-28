@@ -88,6 +88,9 @@ desktop.ini
 *.pid
 *.seed
 
+# 现场证据保全落盘数据（运行时生成，不入库）
+backend/data/
+
 # BEGIN LOCAL BUILD EXCLUSIONS
 **/.git/**
 **/.hg/**

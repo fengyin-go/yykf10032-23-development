@@ -79,3 +79,14 @@ body { margin: 0; background: #f6f8fb; color: #1f2937; }
 .flow-item:last-child { border-bottom: none; }
 .flow-direction { font-weight: 600; min-width: 180px; color: var(--brand); }
 .flow-desc { color: var(--muted); }
+/* 现场资料证据保全 */
+.modal-tip { font-size: 12px; color: var(--muted); line-height: 1.6; margin: 0 0 12px; }
+.required-mark { color: #b42318; font-style: normal; }
+.evidence-detail { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 0 0 12px; font-size: 13px; }
+.evidence-detail dt { color: var(--muted); }
+.evidence-detail dd { margin: 0; word-break: break-all; }
+.hash-cell { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.evidence-site-table th { width: 110px; color: var(--muted); font-weight: 500; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; }
+.tag.ok { background: #dcfae6; color: #067647; }
+.tag.warn { background: #fef3c7; color: #b54708; }

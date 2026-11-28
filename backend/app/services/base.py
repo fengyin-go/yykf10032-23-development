@@ -15,6 +15,15 @@ class BaseModuleService:
     ACTION_RULES: dict[str, str] = {}
     NEGATIVE_ACTIONS: list[str] = []
 
+    def __init__(self, store_override: Any | None = None) -> None:
+        # 测试可注入隔离仓库；生产路径不传，继续使用模块级单例。
+        if store_override is not None:
+            self._store = store_override
+
+    @property
+    def store(self) -> Any:
+        return getattr(self, "_store", store)
+
     def list_entries(
         self,
         *,
@@ -24,7 +33,7 @@ class BaseModuleService:
         page: int = 1,
         size: int = 20,
     ) -> tuple[list[dict[str, Any]], int]:
-        rows = list(store.rows(self.MODULE))
+        rows = list(self.store.rows(self.MODULE))
         for field, expected in (filters or {}).items():
             if field in self.LIST_FIELDS:
                 rows = [
@@ -41,7 +50,7 @@ class BaseModuleService:
         return rows[start:start + size], total
 
     def get_entry(self, entry_id: int) -> dict[str, Any] | None:
-        return store.find(self.MODULE, entry_id)
+        return self.store.find(self.MODULE, entry_id)
 
     def create_entry(self, values: dict[str, Any]) -> tuple[dict[str, Any] | None, list[str]]:
         missing = [
@@ -50,7 +59,7 @@ class BaseModuleService:
         ]
         if missing:
             return None, missing
-        rows = store.rows(self.MODULE)
+        rows = self.store.rows(self.MODULE)
         entry = {"id": max((int(row.get("id", 0)) for row in rows), default=0) + 1}
         entry.update({field: values.get(field) for field in self.LIST_FIELDS})
         entry["status"] = self.STATUS_ORDER[0]
@@ -60,7 +69,7 @@ class BaseModuleService:
         return entry, []
 
     def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
-        entry = store.find(self.MODULE, entry_id)
+        entry = self.store.find(self.MODULE, entry_id)
         if entry is None:
             return None, f"{self.ENTITY} {entry_id} 不存在或已归档"
         target = self.ACTION_RULES.get(action)
@@ -73,7 +82,7 @@ class BaseModuleService:
 
     def domain_snapshot(self) -> dict[str, Any]:
         """返回本模块的状态统计与业务对象，供其他模块读取。"""
-        rows = store.rows(self.MODULE)
+        rows = self.store.rows(self.MODULE)
         by_status = {
             status: sum(1 for row in rows if row.get("status") == status)
             for status in self.STATUS_ORDER

@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
+from app.evidence import evidence_store
 from app.routers import ROUTERS
 from app.store import store
 
@@ -21,6 +22,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.on_event("startup")
+def reconcile_evidence() -> None:
+    """后端重启后把落盘的现场证据对账重建回内存仓库，待审核资料不丢失。"""
+    evidence_store.reconcile_into_store(store)
 
 @app.get("/api/health")
 def health() -> dict[str, object]:

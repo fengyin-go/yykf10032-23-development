@@ -30,6 +30,22 @@ export type PageResult = {
 export type ActionResult = {
   ok: boolean
   message: string
+  entry?: EntryRow | null
+  evidence?: EvidenceRecord | null
+}
+
+export type EvidenceRecord = {
+  idempotency_key: string
+  submission_no: string
+  receipt_no: string
+  snapshot_hash: string
+  evidence_complete: boolean
+  submit_count: number
+  review_status: string
+  first_submitted_at: string
+  last_resubmitted_at: string
+  check_result_id: number | null
+  site_values: Record<string, string>
 }
 
 export type OverviewResult = {

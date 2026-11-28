@@ -1,6 +1,6 @@
 import { request } from './client'
 import { moduleMeta } from '@/data/modules'
-import type { ActionResult, EntryRow, OverviewResult, PageResult } from '@/data/types'
+import type { ActionResult, EntryRow, EvidenceRecord, OverviewResult, PageResult } from '@/data/types'
 
 export { moduleMeta }
 
@@ -57,5 +57,34 @@ export async function downloadEntries(
 export async function loadOverview(): Promise<OverviewResult> {
   const response = await request('/api/overview')
   if (!response.ok) throw new Error('运营概览读取失败')
+  return await response.json()
+}
+
+// ======== 现场资料证据保全 ========
+
+/** 班组提交/补发巡检现场资料，后端按任务+设备幂等保全并返回证据回执。 */
+export async function submitSiteEvidence(
+  values: Record<string, string>,
+): Promise<ActionResult> {
+  const response = await request('/api/evidence/check-result/submit', {
+    method: 'POST',
+    body: JSON.stringify({ values }),
+  })
+  return await response.json()
+}
+
+/** 按任务提交编号找回原证据（后端重启后同样可查）。 */
+export async function fetchEvidenceBySubmissionNo(
+  submissionNo: string,
+): Promise<EvidenceRecord> {
+  const response = await request(`/api/evidence/submission/${encodeURIComponent(submissionNo)}`)
+  if (!response.ok) throw new Error('任务提交编号没有对应保全证据')
+  return await response.json()
+}
+
+/** 列出全部证据回执，供审核时逐条核验。 */
+export async function listEvidence(): Promise<EvidenceRecord[]> {
+  const response = await request('/api/evidence')
+  if (!response.ok) throw new Error('证据回执读取失败')
   return await response.json()
 }

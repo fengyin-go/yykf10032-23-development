@@ -6,6 +6,15 @@
         <p class="page-desc">{{ meta.desc }}</p>
       </div>
       <div class="page-actions">
+        <button
+          v-if="isCheckResult"
+          class="btn primary"
+          data-testid="open-evidence-submit"
+          type="button"
+          @click="openEvidenceSubmit"
+        >
+          现场保全提交
+        </button>
         <button class="btn primary" data-testid="open-create" type="button" @click="openCreate">
           登记{{ meta.entity }}
         </button>
@@ -51,6 +60,15 @@
           <td>{{ row.status }}</td>
           <td class="row-actions">
             <button
+              v-if="isCheckResult && row['提交编号']"
+              class="link"
+              type="button"
+              :data-testid="`evidence-receipt-${row.id}`"
+              @click="openEvidenceDetail(row)"
+            >
+              查看回执
+            </button>
+            <button
               v-for="action in meta.actions"
               :key="action"
               class="link"
@@ -73,7 +91,7 @@
     <div v-if="showCreate" class="modal-backdrop" data-testid="create-modal">
       <form class="modal" @submit.prevent="submitCreate">
         <h3>登记{{ meta.entity }}</h3>
-        <label v-for="field in meta.fields" :key="field" class="create-field">
+        <label v-for="field in createFields" :key="field" class="create-field">
           <span>{{ field }}</span>
           <input v-model="createValues[field]" :data-testid="`create-${field}`" required />
         </label>
@@ -85,6 +103,24 @@
         </div>
       </form>
     </div>
+
+    <!-- 巡检现场资料证据保全：提交/补发 -->
+    <SiteEvidenceSubmit
+      v-if="isCheckResult && showEvidenceSubmit"
+      @close="showEvidenceSubmit = false"
+      @submitted="onEvidenceSubmitted"
+    />
+
+    <!-- 证据回执详情与审核/整修入口 -->
+    <EvidenceDetail
+      v-if="isCheckResult && detailSubmissionNo"
+      :submission-no="detailSubmissionNo"
+      :can-review="detailRow?.status === '待审核'"
+      :can-rework="detailRow?.status === '审核通过'"
+      @close="detailSubmissionNo = ''"
+      @review="onDetailReview"
+      @rework="onDetailRework"
+    />
 
     <!-- 跨模块数据流联动展示 -->
     <details v-if="dataFlows.length" class="data-flow-panel">
@@ -119,8 +155,10 @@ import {
   moduleMeta,
   runAction as applyAction,
 } from '@/api/backend-service'
+import SiteEvidenceSubmit from '@/components/SiteEvidenceSubmit.vue'
+import EvidenceDetail from '@/components/EvidenceDetail.vue'
 import { MODULES } from '@/data/modules'
-import type { EntryRow } from '@/data/types'
+import type { ActionResult, EntryRow, EvidenceRecord } from '@/data/types'
 
 // 跨模块数据流定义
 const DATA_FLOW_DEFS: Record<string, { key: string, name: string, desc: string, source: string, target: string }> = {
@@ -148,6 +186,15 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+
+// 巡检记录模块的现场证据保全交互
+const isCheckResult = computed(() => props.moduleKey === 'check_result')
+// 提交编号、证据回执由证据保全链路生成，不出现在手工登记表单里。
+const SYSTEM_FIELDS = new Set(['提交编号', '证据回执'])
+const createFields = computed(() => meta.fields.filter((field) => !SYSTEM_FIELDS.has(field)))
+const showEvidenceSubmit = ref(false)
+const detailSubmissionNo = ref('')
+const detailRow = ref<EntryRow | null>(null)
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
@@ -187,7 +234,7 @@ async function exportRows() {
 }
 
 function openCreate() {
-  createValues.value = Object.fromEntries(meta.fields.map((field) => [field, '']))
+  createValues.value = Object.fromEntries(createFields.value.map((field) => [field, '']))
   errorMessage.value = ''
   showCreate.value = true
 }
@@ -216,6 +263,40 @@ async function runAction(action: string, row: EntryRow) {
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '操作失败'
   }
+}
+
+// ---------------------------------------------------------- 现场证据保全
+function openEvidenceSubmit() {
+  errorMessage.value = ''
+  showEvidenceSubmit.value = true
+}
+
+async function onEvidenceSubmitted(result: ActionResult) {
+  showEvidenceSubmit.value = false
+  errorMessage.value = result.message
+  await reload()
+}
+
+function openEvidenceDetail(row: EntryRow) {
+  errorMessage.value = ''
+  detailRow.value = row
+  detailSubmissionNo.value = String(row['提交编号'] ?? '')
+}
+
+async function onDetailReview(evidence: EvidenceRecord) {
+  if (detailRow.value === null) return
+  await runAction('审核结果', detailRow.value)
+  detailSubmissionNo.value = ''
+  detailRow.value = null
+  void evidence
+}
+
+async function onDetailRework(evidence: EvidenceRecord) {
+  if (detailRow.value === null) return
+  await runAction('发起整修', detailRow.value)
+  detailSubmissionNo.value = ''
+  detailRow.value = null
+  void evidence
 }
 
 async function reload() {
